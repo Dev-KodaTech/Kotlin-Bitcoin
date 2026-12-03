@@ -54,7 +54,7 @@ API REST e cliente web para investir em bitcoins com saldo fictício em reais: o
    docker compose --profile stub up -d --build
    ```
 
-   Com o stub, defina `QUOTE_PROVIDER_URL=http://quote-stub:8080/api/BTC/ticker/` no `.env`. Ele começa com compra e venda a R$ 400.000,00.
+   Com o stub, defina `QUOTE_PROVIDER_URL=http://quote-stub:8080/api/v4/tickers?symbols=BTC-BRL` no `.env`. Ele começa com compra e venda a R$ 400.000,00.
 
 > [!TIP]
 > Sem o perfil `stub`, a aplicação consulta o Mercado Bitcoin de verdade. Se a fonte estiver fora do ar, cotação, compra, posição e resgate respondem `503 QUOTE_UNAVAILABLE`.

@@ -269,7 +269,7 @@ class PurchasesContractTest : ApplicationTestBase() {
             get(urlEqualTo(SOURCE_PATH)).willReturn(
                 aResponse()
                     .withHeader("Content-Type", "application/json")
-                    .withBody("""{"ticker":{"buy":"$buy","sell":"$sell","date":1762686600}}"""),
+                    .withBody("""[{"pair":"BTC-BRL","buy":"$buy","sell":"$sell","date":1762686600}]"""),
             ),
         )
     }
@@ -285,6 +285,6 @@ class PurchasesContractTest : ApplicationTestBase() {
     private fun money(value: String): Money = (Money.of(BigDecimal(value)) as Outcome.Success).value
 
     private companion object {
-        const val SOURCE_PATH = "/api/BTC/ticker/"
+        const val SOURCE_PATH = "/api/v4/tickers?symbols=BTC-BRL"
     }
 }

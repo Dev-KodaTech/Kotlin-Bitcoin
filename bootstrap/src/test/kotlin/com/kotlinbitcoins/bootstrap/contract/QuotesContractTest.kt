@@ -103,7 +103,7 @@ class QuotesContractTest : ApplicationTestBase() {
     @Test
     fun `an invalid source answer is treated like a failure of the source`() {
         quoteSource.stubFor(
-            get(urlEqualTo(SOURCE_PATH)).willReturn(aResponse().withStatus(200).withBody("""{"ticker":{}}""")),
+            get(urlEqualTo(SOURCE_PATH)).willReturn(aResponse().withStatus(200).withBody("""[{"pair":"BTC-BRL"}]""")),
         )
 
         currentQuote().andExpect {
@@ -135,7 +135,7 @@ class QuotesContractTest : ApplicationTestBase() {
             get(urlEqualTo(SOURCE_PATH)).willReturn(
                 aResponse()
                     .withHeader("Content-Type", "application/json")
-                    .withBody("""{"ticker":{"buy":"$buy","sell":"$sell","date":1762686600}}"""),
+                    .withBody("""[{"pair":"BTC-BRL","buy":"$buy","sell":"$sell","date":1762686600}]"""),
             ),
         )
     }
@@ -145,6 +145,6 @@ class QuotesContractTest : ApplicationTestBase() {
     }
 
     private companion object {
-        const val SOURCE_PATH = "/api/BTC/ticker/"
+        const val SOURCE_PATH = "/api/v4/tickers?symbols=BTC-BRL"
     }
 }

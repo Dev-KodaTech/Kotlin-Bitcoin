@@ -33,10 +33,10 @@ class RedemptionConcurrencyTest : ApplicationTestBase() {
     @BeforeEach
     fun registerAccountAndBuyTheInvestment() {
         quoteSource.stubFor(
-            get(urlEqualTo("/api/BTC/ticker/")).willReturn(
+            get(urlEqualTo("/api/v4/tickers?symbols=BTC-BRL")).willReturn(
                 aResponse()
                     .withHeader("Content-Type", "application/json")
-                    .withBody("""{"ticker":{"buy":"400000.00","sell":"400000.00","date":1762686600}}"""),
+                    .withBody("""[{"pair":"BTC-BRL","buy":"400000.00","sell":"400000.00","date":1762686600}]"""),
             ),
         )
         val body =

@@ -50,7 +50,7 @@ app:
 
 quote:
   provider:
-    url: ${QUOTE_PROVIDER_URL:https://www.mercadobitcoin.net/api/BTC/ticker/}
+    url: ${QUOTE_PROVIDER_URL:https://api.mercadobitcoin.net/api/v4/tickers?symbols=BTC-BRL}
     connect-timeout: 1s
     read-timeout: 2s
 

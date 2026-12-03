@@ -21,11 +21,13 @@ import java.net.URI
 import java.time.Instant
 
 /**
- * [QuoteProvider] over the Mercado Bitcoin v1 ticker (R-06): `ticker.sell` is the sell price (customer purchases)
- * and `ticker.buy` the buy price (redemptions and position).
+ * [QuoteProvider] over the Mercado Bitcoin v4 tickers endpoint (R-06), `GET /api/v4/tickers?symbols=BTC-BRL`.
+ * The answer is a list of tickers; the one whose `pair` is `BTC-BRL` is used: `sell` is the sell price (customer
+ * purchases) and `buy` the buy price (redemptions and position). A list without that pair is a failure, so a URL
+ * pointing at another market never turns into a bitcoin quote.
  *
  * Prices are read as [BigDecimal] straight from the JSON text, never through `double`, and keep the scale the
- * source sent (FR-011). `quotedAt` is the instant the answer is received, not `ticker.date` (FR-012a). Any
+ * source sent (FR-011). `quotedAt` is the instant the answer is received, not the ticker's `date` (FR-012a). Any
  * exception, status other than 2xx, invalid JSON or unusable price becomes a [QuoteProviderError]; nothing is thrown.
  */
 class MercadoBitcoinQuoteProvider(
@@ -70,18 +72,19 @@ class MercadoBitcoinQuoteProvider(
         body: String?,
         receivedAt: Instant,
     ): Outcome<QuoteProviderError, Quote> {
-        val ticker =
+        val tickers =
             try {
-                body?.let { json.readTree(it) }?.path(TICKER)
+                body?.let { json.readTree(it) }
             } catch (exception: JsonProcessingException) {
                 return failure("invalid JSON: ${exception.javaClass.simpleName}")
             }
+        val ticker = tickers?.takeIf { it.isArray }?.firstOrNull { it.path(PAIR).textValue() == BTC_BRL }
         val buy = ticker?.let { price(it.path(BUY)) }
         val sell = ticker?.let { price(it.path(SELL)) }
-        return if (buy == null || sell == null) {
-            failure("missing or unusable price")
-        } else {
-            Outcome.Success(Quote(buyPrice = buy, sellPrice = sell, quotedAt = receivedAt))
+        return when {
+            ticker == null -> failure("no $BTC_BRL ticker in the answer")
+            buy == null || sell == null -> failure("missing or unusable price")
+            else -> Outcome.Success(Quote(buyPrice = buy, sellPrice = sell, quotedAt = receivedAt))
         }
     }
 
@@ -102,7 +105,8 @@ class MercadoBitcoinQuoteProvider(
     }
 
     private companion object {
-        const val TICKER = "ticker"
+        const val PAIR = "pair"
+        const val BTC_BRL = "BTC-BRL"
         const val BUY = "buy"
         const val SELL = "sell"
         private val logger = LoggerFactory.getLogger(MercadoBitcoinQuoteProvider::class.java)
