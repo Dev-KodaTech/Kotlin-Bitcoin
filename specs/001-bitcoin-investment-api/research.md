@@ -84,8 +84,8 @@ Todas as decisões de stack foram fornecidas pelo responsável técnico. Este do
 ## R-06 Cotação: fonte, cache e indisponibilidade
 
 - **Decision**:
-  - Fonte: Mercado Bitcoin API v1 `GET https://www.mercadobitcoin.net/api/BTC/ticker/` (URL configurável em `quote.provider.url`). Campos usados: `ticker.sell` → **cotação de venda** (compras do cliente); `ticker.buy` → **cotação de compra** (resgates e posição). Valores chegam como string e são lidos como `BigDecimal` sem passar por `double`.
-  - Instante da cotação (FR-012a): o momento em que a resposta do MB é recebida (`Clock.now()`), não `ticker.date`. Isso torna a janela de 60 s mensurável pelo relógio do próprio sistema.
+  - Fonte: Mercado Bitcoin API v4 `GET https://api.mercadobitcoin.net/api/v4/tickers?symbols=BTC-BRL` (URL configurável em `quote.provider.url`). A resposta é uma lista de tickers; usa-se o item com `pair = "BTC-BRL"` (sem ele, a resposta é falha). Campos usados: `sell` → **cotação de venda** (compras do cliente); `buy` → **cotação de compra** (resgates e posição). Valores chegam como string e são lidos como `BigDecimal` sem passar por `double`.
+  - Instante da cotação (FR-012a): o momento em que a resposta do MB é recebida (`Clock.now()`), não o `date` do ticker. Isso torna a janela de 60 s mensurável pelo relógio do próprio sistema.
   - Cliente HTTP: `RestClient` (Spring 6) com timeout de conexão de 1 s e de leitura de 2 s; qualquer exceção, status ≠ 2xx ou JSON inválido vira `QuoteProviderError` no adaptador.
   - Obtenção (`QuoteService` em `application`, sobre as portas `QuoteProvider` e `QuoteCache`):
     1. Lê do cache Redis compartilhado; se `idade < 10 s`, usa.
@@ -96,6 +96,7 @@ Todas as decisões de stack foram fornecidas pelo responsável técnico. Este do
   - Uma única cotação é obtida por operação e é a registrada (edge case "cotação muda durante a operação").
 - **Rationale**: o cache de 10 s evita uma chamada externa por requisição (SC-006) e mantém as réplicas usando a mesma cotação. A janela de 60 s implementa FR-012.
 - **Risco registrado**: em 2026-11-09 a API v1 respondeu **HTTP 521** (origem fora do ar atrás da Cloudflare) e a API v4 bloqueou o acesso automatizado via desafio da Cloudflare. Mitigação: o adaptador `MercadoBitcoinQuoteProvider` fica atrás da porta `QuoteProvider`. A URL é configurável, todos os testes usam WireMock, e trocar de fonte significa escrever um novo adaptador, sem tocar `domain`/`application`. Enquanto a fonte estiver fora, as rotas dependentes respondem `QUOTE_UNAVAILABLE`, como a spec exige.
+- **Atualização (2026-12-03)**: a v1 seguia fora do ar (HTTP 522), enquanto a v4 respondia 200 com o User-Agent do cliente Java. A fonte passou a ser a v4. O adaptador foi ajustado para o formato de lista, e os stubs (WireMock nos testes e `docker/quote-stub`) para o caminho e o formato da v4.
 - **Alternatives considered**: cache em memória por réplica (réplicas veriam cotações diferentes e cada uma chamaria a fonte); cotação persistida só no Postgres (latência maior em toda consulta; o histórico já fica no Postgres, só que com outra granularidade).
 
 ## R-07 Histórico de cotação e expurgo (FR-027 a FR-029)

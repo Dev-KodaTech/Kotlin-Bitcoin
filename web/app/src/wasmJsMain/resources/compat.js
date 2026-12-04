@@ -1,5 +1,6 @@
 // Browser check before loading the app (W-16). Kotlin/Wasm needs WasmGC and Wasm exception handling (W-01).
-// External file, so it works under the CSP (no inline script). Loads app.js only when both are supported.
+// The canvas of the app also needs WebGL. External file, so it works under the CSP (no inline script). Loads app.js
+// only when all three are supported.
 (function () {
     "use strict";
     // Theme chosen in the app (MediaPreferences, key kb.theme): the boot screen is painted in it, not in the system's.
@@ -24,11 +25,35 @@
         }
     }
 
-    if (!supported()) {
+    // The Compose canvas draws with WebGL (Skiko). Without it the app never paints its first frame and the boot
+    // screen would stay on "Carregando…" forever (bug e2e-firefox-no-webgl). The test context is released at once.
+    function hasWebGl() {
+        try {
+            var canvas = document.createElement("canvas");
+            var gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+            if (!gl) return false;
+            var lose = gl.getExtension("WEBGL_lose_context");
+            if (lose) lose.loseContext();
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function showUnsupported(text) {
         var boot = document.getElementById("boot");
         var message = document.getElementById("boot-message");
         if (boot) boot.className = "unsupported";
-        if (message) message.textContent = "Seu navegador não é compatível. Atualize para a versão mais recente.";
+        if (message) message.textContent = text;
+    }
+
+    if (!supported()) {
+        showUnsupported("Seu navegador não é compatível. Atualize para a versão mais recente.");
+        return;
+    }
+    if (!hasWebGl()) {
+        showUnsupported("Seu navegador não conseguiu ativar os gráficos (WebGL). " +
+            "Ative a aceleração por hardware nas configurações ou use outro navegador.");
         return;
     }
     var script = document.createElement("script");

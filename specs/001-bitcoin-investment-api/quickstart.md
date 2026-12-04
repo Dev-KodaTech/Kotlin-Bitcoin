@@ -9,10 +9,10 @@ Guia para subir o ambiente e provar, de ponta a ponta, que a feature atende a sp
 - JDK 21, Docker 24+ com Docker Compose v2, `curl` e `jq`.
 - Copiar `.env.example` para `.env` e preencher:
   - `JWT_SECRET`: valor aleatório de pelo menos 32 bytes (ex.: `openssl rand -base64 48`).
-  - `QUOTE_PROVIDER_URL`: padrão `https://www.mercadobitcoin.net/api/BTC/ticker/`.
+  - `QUOTE_PROVIDER_URL`: padrão `https://api.mercadobitcoin.net/api/v4/tickers?symbols=BTC-BRL`.
   - `BREVO_API_KEY`: só no perfil `prod`; em dev, os e-mails vão para o Mailpit.
 
-> **Risco conhecido** (ver [research.md R-06](./research.md#r-06-cotação-fonte-cache-e-indisponibilidade)): em 2026-11-09 a API v1 do Mercado Bitcoin respondeu 521. Se a fonte estiver fora, as rotas de cotação, compra, posição e resgate respondem `503 QUOTE_UNAVAILABLE`, como a spec exige. Para validar o fluxo completo localmente, aponte `QUOTE_PROVIDER_URL` para o stub WireMock do compose (`http://quote-stub:8080/api/BTC/ticker/`, perfil `stub`).
+> **Risco conhecido** (ver [research.md R-06](./research.md#r-06-cotação-fonte-cache-e-indisponibilidade)): em 2026-11-09 a API v1 do Mercado Bitcoin respondeu 521 e, em 2026-12-03, seguia fora do ar (522); por isso a fonte passou a ser a API v4. Se a fonte estiver fora, as rotas de cotação, compra, posição e resgate respondem `503 QUOTE_UNAVAILABLE`, como a spec exige. Para validar o fluxo completo localmente, aponte `QUOTE_PROVIDER_URL` para o stub WireMock do compose (`http://quote-stub:8080/api/v4/tickers?symbols=BTC-BRL`, perfil `stub`).
 
 ## 2. Verificação automatizada
 

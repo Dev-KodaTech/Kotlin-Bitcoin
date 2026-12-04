@@ -64,7 +64,7 @@ class MercadoBitcoinQuoteProviderIT {
             get(urlEqualTo(PATH)).willReturn(
                 aResponse()
                     .withHeader("Content-Type", "application/json")
-                    .withBody("""{"ticker":{"buy":123456789.12345679,"sell":400000.50,"date":1762686600}}"""),
+                    .withBody("""[{"pair":"BTC-BRL","buy":123456789.12345679,"sell":400000.50,"date":1762686600}]"""),
             ),
         )
 
@@ -75,7 +75,35 @@ class MercadoBitcoinQuoteProviderIT {
     }
 
     @Test
-    fun `quotedAt is the instant the answer was received, ignoring ticker date`() {
+    fun `the BTC-BRL ticker is picked when the answer lists other pairs`() {
+        server.stubFor(
+            get(urlEqualTo(PATH)).willReturn(
+                aResponse()
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(
+                        """
+                        [{"pair":"ETH-BRL","buy":"20000.00","sell":"20100.00","date":1762686600},
+                         {"pair":"BTC-BRL","buy":"399000.00","sell":"400000.00","date":1762686600}]
+                        """.trimIndent(),
+                    ),
+            ),
+        )
+
+        val quote = (provider.fetchCurrent() as Outcome.Success<Quote>).value
+
+        assertThat(quote.buyPrice.value).isEqualByComparingTo("399000.00")
+        assertThat(quote.sellPrice.value).isEqualByComparingTo("400000.00")
+    }
+
+    @Test
+    fun `an answer without the BTC-BRL pair is a failure value`() {
+        stubTicker(buy = "20000.00", sell = "20100.00", pair = "ETH-BRL")
+
+        assertFailure("only ETH-BRL")
+    }
+
+    @Test
+    fun `quotedAt is the instant the answer was received, ignoring the ticker date`() {
         stubTicker(buy = "399000.00", sell = "400000.00", date = "1000000000")
 
         val quote = (provider.fetchCurrent() as Outcome.Success<Quote>).value
@@ -113,7 +141,7 @@ class MercadoBitcoinQuoteProviderIT {
         val unreachable =
             MercadoBitcoinQuoteProvider(
                 QuoteProviderProperties(
-                    "http://localhost:1/api/BTC/ticker/",
+                    "http://localhost:1/api/v4/tickers?symbols=BTC-BRL",
                     Duration.ofMillis(300),
                     Duration.ofMillis(300),
                 ),
@@ -129,12 +157,17 @@ class MercadoBitcoinQuoteProviderIT {
             "not json",
             "",
             "{}",
-            """{"ticker":{}}""",
-            """{"ticker":{"buy":"399000.00"}}""",
-            """{"ticker":{"sell":"400000.00"}}""",
-            """{"ticker":{"buy":"abc","sell":"400000.00"}}""",
-            """{"ticker":{"buy":null,"sell":"400000.00"}}""",
-            """{"ticker":{"buy":"399000.00","sell":{"x":1}}}""",
+            "[]",
+            """[{}]""",
+            """{"ticker":{"buy":"399000.00","sell":"400000.00"}}""",
+            """{"pair":"BTC-BRL","buy":"399000.00","sell":"400000.00"}""",
+            """[{"buy":"399000.00","sell":"400000.00"}]""",
+            """[{"pair":"BTC-BRL"}]""",
+            """[{"pair":"BTC-BRL","buy":"399000.00"}]""",
+            """[{"pair":"BTC-BRL","sell":"400000.00"}]""",
+            """[{"pair":"BTC-BRL","buy":"abc","sell":"400000.00"}]""",
+            """[{"pair":"BTC-BRL","buy":null,"sell":"400000.00"}]""",
+            """[{"pair":"BTC-BRL","buy":"399000.00","sell":{"x":1}}]""",
         ).forEach { body ->
             server.stubFor(get(urlEqualTo(PATH)).willReturn(aResponse().withStatus(200).withBody(body)))
 
@@ -181,19 +214,20 @@ class MercadoBitcoinQuoteProviderIT {
         buy: String,
         sell: String,
         date: String = "1762686600",
+        pair: String = "BTC-BRL",
     ) {
         server.stubFor(
             get(urlEqualTo(PATH)).willReturn(
                 aResponse()
                     .withHeader("Content-Type", "application/json")
-                    .withBody("""{"ticker":{"buy":"$buy","sell":"$sell","date":$date}}"""),
+                    .withBody("""[{"pair":"$pair","buy":"$buy","sell":"$sell","date":$date}]"""),
             ),
         )
     }
 
     private companion object {
-        const val PATH = "/api/BTC/ticker/"
-        const val TICKER = """{"ticker":{"buy":"399000.00","sell":"400000.00","date":1762686600}}"""
+        const val PATH = "/api/v4/tickers?symbols=BTC-BRL"
+        const val TICKER = """[{"pair":"BTC-BRL","buy":"399000.00","sell":"400000.00","date":1762686600}]"""
         val server = WireMockServer(wireMockConfig().dynamicPort())
 
         @JvmStatic

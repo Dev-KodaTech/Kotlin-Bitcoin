@@ -68,7 +68,7 @@ abstract class ApplicationTestBase {
             get(urlEqualTo(QUOTE_SOURCE_PATH)).willReturn(
                 aResponse()
                     .withHeader("Content-Type", "application/json")
-                    .withBody("""{"ticker":{"buy":"$buy","sell":"$sell","date":${clock.now().epochSecond}}}"""),
+                    .withBody("""[{"pair":"BTC-BRL","buy":"$buy","sell":"$sell","date":${clock.now().epochSecond}}]"""),
             ),
         )
     }
@@ -110,7 +110,7 @@ abstract class ApplicationTestBase {
         val DEFAULT_NOW: Instant = Instant.parse("2026-11-09T11:10:00Z")
 
         private const val REDIS_PORT = 6379
-        private const val QUOTE_SOURCE_PATH = "/api/BTC/ticker/"
+        private const val QUOTE_SOURCE_PATH = "/api/v4/tickers?symbols=BTC-BRL"
 
         val postgres: PostgreSQLContainer<*> = PostgreSQLContainer(DockerImageName.parse("postgres:16"))
         val redis: GenericContainer<*> =
@@ -136,7 +136,7 @@ abstract class ApplicationTestBase {
             registry.add("spring.rabbitmq.username", rabbit::getAdminUsername)
             registry.add("spring.rabbitmq.password", rabbit::getAdminPassword)
             registry.add("app.jwt.secret") { JwtTestTokens.SECRET }
-            registry.add("quote.provider.url") { "${quoteSource.baseUrl()}/api/BTC/ticker/" }
+            registry.add("quote.provider.url") { "${quoteSource.baseUrl()}/api/v4/tickers?symbols=BTC-BRL" }
         }
     }
 }
