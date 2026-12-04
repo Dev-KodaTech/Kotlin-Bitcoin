@@ -29,8 +29,18 @@ abstract class E2eBase {
             .split(',')
             .map(String::trim)
             .filter(String::isNotEmpty)
+    private val headedBrowsers =
+        System
+            .getProperty("e2e.headedBrowsers", "")
+            .split(',')
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .toSet()
     private lateinit var playwright: Playwright
     private val browsers = mutableMapOf<String, Browser>()
+
+    /** Browsers found without WebGL, with the reason: their tests fail at once instead of waiting for `#boot`. */
+    private val withoutWebGl = mutableMapOf<String, String>()
 
     @BeforeAll
     fun startPlaywright() {
@@ -72,8 +82,9 @@ abstract class E2eBase {
         }
     }
 
-    private fun browser(name: String): Browser =
-        browsers.getOrPut(name) {
+    private fun browser(name: String): Browser {
+        withoutWebGl[name]?.let { error(it) }
+        return browsers.getOrPut(name) {
             val type: BrowserType =
                 when (name) {
                     "chromium" -> playwright.chromium()
@@ -81,7 +92,28 @@ abstract class E2eBase {
                     "webkit" -> playwright.webkit()
                     else -> error("Unknown browser '$name'")
                 }
-            type.launch()
+            val headless = name !in headedBrowsers
+            val browser = type.launch(BrowserType.LaunchOptions().setHeadless(headless))
+            if (!hasWebGl(browser)) {
+                browser.close()
+                val reason =
+                    "No WebGL in $name (headless=$headless): the Compose canvas cannot paint, the app would never " +
+                        "leave the boot screen. On Linux without a GPU, run it with a window under Xvfb " +
+                        "(xvfb-run … -PheadedBrowsers=$name)."
+                withoutWebGl[name] = reason
+                error(reason)
+            }
+            browser
+        }
+    }
+
+    /** Same check as compat.js (W-16), once per browser, on a blank page of its own context. */
+    private fun hasWebGl(browser: Browser): Boolean =
+        browser.newContext().use { context ->
+            context.newPage().evaluate(
+                "() => { const c = document.createElement('canvas'); " +
+                    "return !!(c.getContext('webgl2') || c.getContext('webgl')); }",
+            ) as Boolean
         }
 }
 

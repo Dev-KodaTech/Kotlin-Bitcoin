@@ -117,20 +117,29 @@ jobs:
           CLASSPATH="$(./gradlew -q :e2e:printTestClasspath --no-daemon)"
           java -cp "$CLASSPATH" com.microsoft.playwright.CLI install --with-deps
 
+      # Headless Firefox on a runner without a GPU has no WebGL, so the Compose canvas never paints: Firefox runs
+      # with a window under Xvfb (WebGL by llvmpipe). Chromium and WebKit stay headless (bug e2e-firefox-no-webgl).
+      # Own limit below the job's, so a slow suite ends as a failure (the stack logs still run) instead of a
+      # cancellation. Gradle writes the test reports only when the task ends, so a suite stopped here has none.
       - name: E2E tests
         working-directory: web
-        run: ./gradlew :e2e:e2eTest --no-daemon
+        timeout-minutes: 70
+        run: xvfb-run -a ./gradlew :e2e:e2eTest -PheadedBrowsers=firefox --no-daemon
 
       - name: Publish the E2E reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: web-e2e-reports
-          path: web/e2e/build/reports/
+          # test-results: JUnit XML of the run, for tools that read it. Gradle writes it (and the HTML report)
+          # only when the e2eTest task ends, passing or failing; a stopped task leaves only its binary results.
+          path: |
+            web/e2e/build/reports/
+            web/e2e/build/test-results/
           if-no-files-found: ignore
 
       - name: Logs of the stack
-        if: failure()
+        if: failure() || cancelled()
         run: docker compose --profile stub logs --no-color --tail=300
 
       - name: Stop the stack

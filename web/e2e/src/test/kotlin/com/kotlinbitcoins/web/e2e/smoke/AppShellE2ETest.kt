@@ -17,7 +17,7 @@ import java.net.http.HttpResponse
 
 /**
  * Smoke test of the delivered shell (T102): static loading screen, page metadata, delivery headers of the nginx
- * (W-15), same-origin API proxy, CSP and the message for browsers without WasmGC (W-16).
+ * (W-15), same-origin API proxy, CSP and the message for browsers without WasmGC or WebGL (W-16).
  */
 class AppShellE2ETest : E2eBase() {
     private val http = HttpClient.newHttpClient()
@@ -107,6 +107,32 @@ class AppShellE2ETest : E2eBase() {
             )
             assertThat(page.locator("#boot-message").textContent())
                 .isEqualTo("Seu navegador não é compatível. Atualize para a versão mais recente.")
+            page.waitForTimeout(NO_REQUEST_WAIT_MS)
+        }
+        assertThat(requested).noneMatch { it.endsWith("/app.js") }
+    }
+
+    // Bug e2e-firefox-no-webgl: without WebGL the canvas never paints and the boot screen stayed on "Carregando…".
+    @ParameterizedTest
+    @MethodSource("browsers")
+    fun `a browser without WebGL gets the pt-BR message and app js is never requested`(browserName: String) {
+        val requested = mutableListOf<String>()
+        withPage(browserName) {
+            page.addInitScript(
+                "const getContext = HTMLCanvasElement.prototype.getContext;" +
+                    "HTMLCanvasElement.prototype.getContext = function (type, ...rest) {" +
+                    "  return String(type).startsWith('webgl') ? null : getContext.call(this, type, ...rest); };",
+            )
+            page.onRequest { requested += it.url() }
+            page.navigate(baseUrl)
+            page.waitForFunction(
+                "() => document.getElementById('boot-message').textContent.startsWith('Seu navegador')",
+            )
+            assertThat(page.locator("#boot-message").textContent()).isEqualTo(
+                "Seu navegador não conseguiu ativar os gráficos (WebGL). " +
+                    "Ative a aceleração por hardware nas configurações ou use outro navegador.",
+            )
+            assertThat(page.locator("#boot").getAttribute("class")).isEqualTo("unsupported")
             page.waitForTimeout(NO_REQUEST_WAIT_MS)
         }
         assertThat(requested).noneMatch { it.endsWith("/app.js") }

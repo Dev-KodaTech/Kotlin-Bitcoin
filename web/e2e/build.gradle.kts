@@ -18,7 +18,8 @@ tasks.named<Test>("test") {
 }
 
 tasks.register<Test>("e2eTest") {
-    description = "Runs the end-to-end tests against a running stack (-PbaseUrl, -PapiUrl, -Pbrowsers)."
+    description =
+        "Runs the end-to-end tests against a running stack (-PbaseUrl, -PapiUrl, -Pbrowsers, -PheadedBrowsers)."
     group = "verification"
     testClassesDirs =
         sourceSets.test
@@ -29,6 +30,9 @@ tasks.register<Test>("e2eTest") {
     systemProperty("e2e.baseUrl", findProperty("baseUrl") ?: "http://localhost:8081")
     systemProperty("e2e.apiUrl", findProperty("apiUrl") ?: "http://localhost:8081/api/v1")
     systemProperty("e2e.browsers", findProperty("browsers") ?: "chromium,firefox,webkit")
+    // Browsers launched with a window (-PheadedBrowsers=firefox): headless Firefox on Linux without a GPU has no
+    // WebGL, so CI runs it headed under Xvfb (bug e2e-firefox-no-webgl). Empty: all headless.
+    systemProperty("e2e.headedBrowsers", findProperty("headedBrowsers") ?: "")
     // Screenshot references (W-13 chart): -PupdateSnapshots=true writes them instead of comparing.
     systemProperty("e2e.updateSnapshots", findProperty("updateSnapshots") ?: "false")
     val snapshotsDir = layout.projectDirectory.dir("src/test/resources/snapshots")
